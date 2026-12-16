@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tripura News Update 24 — Latest Agartala &amp; Northeast News</title>
+  <meta name="description"
+    content="Latest verified news updates from Agartala, all eight districts of Tripura, and Northeast India — 24x7 regional news desk." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+  <a class="skip-link" href="#main-content">Skip to latest news</a>
+
+  <!-- Top Utility & Breaking Ticker -->
+  <div class="utility-bar">
+    <div class="container utility-inner">
+      <div class="utility-meta">
+        <span class="live-pill"><span class="live-dot" aria-hidden="true"></span>LIVE 24×7</span>
+        <span id="current-date" class="tabular">Agartala, Tripura</span>
+      </div>
+      <div class="ticker-wrap" aria-label="Breaking news ticker">
+        <span class="ticker-label" data-i18n="breaking">Breaking</span>
+        <div class="ticker-track" id="breaking-ticker"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Masthead & Navigation -->
+  <header class="masthead">
+    <div class="container masthead-top">
+      <div class="brand-block">
+        <h1 class="brand-title">Tripura News Update 24</h1>
+        <p class="brand-kicker">Independent Regional Desk · Est. Agartala</p>
+      </div>
+      <div class="masthead-actions">
+        <label class="search-box" for="search-input">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.5-3.5"></path>
+          </svg>
+          <input id="search-input" type="search" placeholder="Search headlines, districts..." autocomplete="off" />
+        </label>
+        <div class="lang-switch" id="lang-switch" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn is-active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="bn" aria-pressed="false">বাংলা</button>
+        </div>
+        <button type="button" id="refresh-btn" class="btn-secondary" title="Check for latest updates">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+          <span data-i18n="refresh">Refresh</span>
+        </button>
+        <button type="button" id="admin-login-btn" class="btn-secondary" title="Admin login">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            aria-hidden="true">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+          <span data-i18n="loginBtn">Login</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="category-nav" aria-label="News categories">
+      <div class="container nav-inner">
+        <div class="category-tabs" id="category-tabs" role="tablist">
+          <button type="button" class="tab-btn is-active" data-category="All" role="tab" aria-selected="true">Update
+            24</button>
+          <button type="button" class="tab-btn" data-category="Tripura" role="tab"
+            aria-selected="false">Tripura</button>
+          <button type="button" class="tab-btn" data-category="Politics" role="tab"
+            aria-selected="false">Politics</button>
+          <button type="button" class="tab-btn" data-category="Development" role="tab"
+            aria-selected="false">Development</button>
+          <button type="button" class="tab-btn" data-category="Culture &amp; Sports" role="tab"
+            aria-selected="false">Culture &amp; Sports</button>
+          <button type="button" class="tab-btn" data-category="Northeast" role="tab"
+            aria-selected="false">Northeast</button>
+        </div>
+        <button type="button" id="weather-nav-btn" class="weather-nav-btn" data-category="Weather">Weather
+          Update</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main id="main-content" class="container main-layout">
+    <!-- Hero Section: Lead Story + Live Wire -->
+    <section id="hero-section" class="hero-grid" aria-label="Top stories">
+      <article id="lead-story" class="lead-card"></article>
+
+      <aside class="live-wire" aria-label="Latest updates feed">
+        <div class="section-head">
+          <h2 data-i18n="latestWire">Latest Wire</h2>
+          <span id="last-updated" class="muted-meta tabular">Updated just now</span>
+        </div>
+        <ul id="wire-list" class="wire-list"></ul>
+      </aside>
+    </section>
+
+    <!-- Feed & Sidebar -->
+    <section id="content-section" class="content-grid" aria-label="News feed and districts">
+      <div class="feed-column">
+        <div class="section-head feed-head">
+          <div>
+            <h2 id="feed-heading">All Latest Updates</h2>
+            <p id="feed-count" class="muted-meta tabular">Showing 0 stories</p>
+          </div>
+          <button type="button" id="clear-filters-btn" class="text-btn" data-i18n="resetFilters" hidden>Reset
+            filters</button>
+        </div>
+
+        <div id="news-grid" class="news-grid"></div>
+        <div id="empty-state" class="empty-state" hidden>
+          <h3 data-i18n="emptyTitle">No matching news updates</h3>
+          <p data-i18n="emptyDesc">Try clearing your search or selecting a different district or category.</p>
+          <button type="button" id="empty-reset-btn" class="btn-primary" data-i18n="emptyBtn">Show all latest
+            news</button>
+        </div>
+      </div>
+
+      <aside class="sidebar-column" aria-label="Districts, most read, and newsletter">
+        <div class="sidebar-box">
+          <h3 data-i18n="filterDistrict">Filter by District</h3>
+          <div id="district-pills" class="district-pills"></div>
+        </div>
+
+        <div class="sidebar-box">
+          <h3 data-i18n="mostRead">Most Read Today</h3>
+          <ol id="most-read-list" class="most-read-list"></ol>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Maintenance View -->
+    <section id="maintenance-view" class="maintenance-view" aria-live="polite" hidden>
+      <h2 data-i18n="maintenanceTitle">This page is under maintenance</h2>
+      <p data-i18n="maintenanceDesc">Our Northeast desk is currently updating this section. Please check back soon.</p>
+      <button type="button" id="maintenance-back-btn" class="btn-primary" data-i18n="maintenanceBtn">Back to Update
+        24</button>
+    </section>
+
+    <!-- Weather Update View -->
+    <section id="weather-view" class="weather-view" aria-live="polite" hidden></section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-brand">Tripura News Update 24</p>
+        <p class="footer-copy" data-i18n="footerCopy">Independent digital newsroom covering Agartala, all 8 districts of
+          Tripura, and Northeast India.</p>
+      </div>
+      <div class="footer-links">
+        <span data-i18n="footerDesk">Desk: Agartala, West Tripura</span>
+        <span>·</span>
+        <span data-i18n="footerEdition">24×7 Digital Edition</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Article Reader Modal -->
+  <div id="article-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal-panel">
+      <div class="modal-topbar">
+        <span id="modal-category" class="category-tag"></span>
+        <button type="button" id="modal-close" class="icon-close" aria-label="Close article">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <article class="modal-article">
+        <h2 id="modal-title" class="modal-title"></h2>
+        <div id="modal-meta" class="modal-meta tabular"></div>
+        <div id="modal-visual" class="modal-visual"></div>
+        <div id="modal-body" class="modal-body"></div>
+      </article>
+      <div class="modal-footer">
+        <button type="button" id="copy-link-btn" class="btn-secondary" data-i18n="copyHeadline">Copy headline
+          summary</button>
+        <span id="copy-status" class="muted-meta" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Weather Update Pop-up Modal -->
+  <div id="weather-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="weather-modal-title"
+    hidden>
+    <div class="modal-panel weather-neo-panel" style="max-width: 560px;">
+      <div class="modal-topbar">
+        <span class="category-tag" data-i18n="weatherNav">Weather Update</span>
+        <button type="button" id="weather-modal-close" class="icon-close" aria-label="Close weather popup">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <form id="weather-search-form" class="weather-search-row">
+        <input id="weather-city-input" type="search" placeholder="Search city (e.g. Agartala, Udaipur)..."
+          autocomplete="off" />
+        <button type="submit" class="btn-secondary" data-i18n="weatherSearchBtn">Search</button>
+        <button type="button" id="weather-locate-btn" class="btn-primary" data-i18n="weatherLocateBtn">My
+          Location</button>
+      </form>
+      <div id="weather-modal-body" class="weather-modal-body">
+        <p class="muted-meta" data-i18n="weatherLoading">Loading local weather...</p>
+      </div>
+      <div class="modal-footer">
+        <span class="muted-meta" data-i18n="weatherSource">Live data · Open-Meteo</span>
+        <button type="button" id="weather-modal-ok" class="btn-secondary" data-i18n="closeBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login Modal -->
+  <div id="login-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="login-modal-title"
+    hidden>
+    <div class="modal-panel" style="max-width: 440px;">
+      <div class="modal-topbar">
+        <span class="category-tag" data-i18n="adminPortalTag">Admin Desk</span>
+        <button type="button" id="login-modal-close" class="icon-close" aria-label="Close login">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+            aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <form id="login-form" class="login-form">
+        <div class="role-switch" id="login-role-switch" role="group" aria-label="Select login role">
+          <button type="button" class="role-btn is-active" data-role="admin" aria-pressed="true"
+            data-i18n="roleAdmin">Login as Admin</button>
+          <button type="button" class="role-btn" data-role="reporter" aria-pressed="false"
+            data-i18n="roleReporter">Login as Reporter</button>
+        </div>
+        <h2 id="login-modal-title" class="modal-title" data-i18n="loginTitle">Newsroom Login</h2>
+        <p id="login-hint-text" class="muted-meta" data-i18n="loginHintAdmin">Sign in with your name and Admin passcode
+          (tripura24) to open the Admin Portal.</p>
+        <label class="login-field">
+          <span data-i18n="loginUserLabel">Username / Name</span>
+          <input id="login-username" type="text" placeholder="admin" required autocomplete="username" />
+        </label>
+        <label class="login-field">
+          <span data-i18n="loginPassLabel">Passcode</span>
+          <div class="password-wrap">
+            <input id="login-password" type="password" placeholder="••••••" required autocomplete="current-password" />
+            <button type="button" id="toggle-login-password" class="eye-btn" aria-label="Show password"
+              aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </button>
+          </div>
+        </label>
+        <p id="login-error" class="login-error" role="status" aria-live="polite"></p>
+        <div class="modal-footer">
+          <button type="submit" id="login-submit-btn" class="btn-primary" data-i18n="loginSubmitAdmin">Sign in to
+            Admin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+
+</html>

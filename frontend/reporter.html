@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reporter Desk — Tripura News Update 24</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,600&family=Noto+Sans+Bengali:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./admin.css" />
+</head>
+<body>
+  <div class="admin-shell">
+    <!-- Sidebar -->
+    <aside class="admin-sidebar" aria-label="Reporter navigation">
+      <div class="sidebar-brand">
+        <span class="brand-badge">REPORTER DESK</span>
+        <h1>Tripura News Update 24</h1>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="#my-task" class="nav-row is-active">Reporter Workspace</a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p id="reporter-user-label" class="muted"></p>
+        <a href="./viewer.html" class="btn-outline" target="_blank" rel="noopener noreferrer">Open Live Viewer ↗</a>
+        <button type="button" id="reporter-logout-btn" class="btn-outline">Log out</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="admin-main">
+      <header class="topbar">
+        <div>
+          <h2>Reporter Submission Portal</h2>
+          <p class="muted">Upload news articles and pictures to send directly to the Admin for verification &amp; publishing.</p>
+        </div>
+      </header>
+
+      <!-- My Assigned Task -->
+      <section id="my-task" class="panel-section">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>My Assigned Task</h3>
+              <p class="muted">Select your name to view the task assigned to you by the Admin.</p>
+            </div>
+            <select id="rep-task-filter" class="search-input" aria-label="Select reporter name"></select>
+          </div>
+          <div id="my-task-box" class="lead-preview"></div>
+        </div>
+      </section>
+
+      <!-- Submit News Form -->
+      <section id="submit-news" class="panel-section">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Send News to Admin</h3>
+              <p class="muted">Submitted stories appear in the Admin's <strong>Reporters → News Sent for Publish</strong> queue.</p>
+            </div>
+          </div>
+
+          <form id="reporter-submit-form" class="story-form">
+            <div class="form-row-3">
+              <label class="field">
+                <span>Your Name (Reporter) *</span>
+                <input id="sub-reporter" type="text" placeholder="e.g. Anirban Debbarma" required />
+              </label>
+
+              <label class="field">
+                <span>Category *</span>
+                <select id="sub-category" required>
+                  <option value="Tripura">Tripura</option>
+                  <option value="Agartala">Agartala</option>
+                  <option value="Politics">Politics</option>
+                  <option value="Development">Development</option>
+                  <option value="Culture &amp; Sports">Culture &amp; Sports</option>
+                  <option value="Northeast">Northeast</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>District *</span>
+                <select id="sub-district" required>
+                  <option value="West Tripura">West Tripura</option>
+                  <option value="Gomati">Gomati</option>
+                  <option value="Dhalai">Dhalai</option>
+                  <option value="Sepahijala">Sepahijala</option>
+                  <option value="Khowai">Khowai</option>
+                  <option value="Unakoti">Unakoti</option>
+                  <option value="North Tripura">North Tripura</option>
+                  <option value="South Tripura">South Tripura</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>Headline (English) *</span>
+                <input id="sub-title" type="text" placeholder="Clear, factual headline..." required />
+              </label>
+              <label class="field">
+                <span>Headline (Bengali — optional)</span>
+                <input id="sub-title-bn" type="text" placeholder="বাংলা শিরোনাম (ঐচ্ছিক)..." />
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>Summary (English) *</span>
+                <textarea id="sub-summary" rows="3" placeholder="2-sentence news summary..." required></textarea>
+              </label>
+              <label class="field">
+                <span>Summary (Bengali — optional)</span>
+                <textarea id="sub-summary-bn" rows="3" placeholder="বাংলা সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)..."></textarea>
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>Full Article Body (English, separate paragraphs with blank line) *</span>
+                <textarea id="sub-body" rows="5" placeholder="AGARTALA — Write full report..." required></textarea>
+              </label>
+              <label class="field">
+                <span>Full Article Body (Bengali — optional)</span>
+                <textarea id="sub-body-bn" rows="5" placeholder="আগরতলা — বিস্তারিত প্রতিবেদন (ঐচ্ছিক)..."></textarea>
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>Upload Pictures (select multiple, optional)</span>
+                <input id="sub-image-file" type="file" accept="image/*" multiple />
+              </label>
+              <div class="field">
+                <span>Or Add Image URL (optional)</span>
+                <div class="url-add-row">
+                  <input id="sub-image-url" type="url" placeholder="https://example.com/photo.jpg" />
+                  <button type="button" id="sub-add-url-btn" class="btn-outline">Add</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="sub-preview-wrap" class="image-preview-wrap" hidden>
+              <div id="sub-preview-grid" class="image-preview-grid"></div>
+              <button type="button" id="sub-clear-images-btn" class="tbl-btn tbl-btn-danger">Clear all pictures</button>
+            </div>
+
+            <div class="form-footer">
+              <span id="sub-status" class="form-status" role="status" aria-live="polite"></span>
+              <button type="submit" class="btn-primary">Send to Admin for Verification</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Sent Queue -->
+      <section id="sent-queue" class="panel-section">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h3>Pending Admin Verification</h3>
+              <p class="muted">Articles awaiting Admin approval or rejection.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Headline</th>
+                  <th>Reporter</th>
+                  <th>Category &amp; District</th>
+                  <th>Pictures</th>
+                  <th>Sent</th>
+                </tr>
+              </thead>
+              <tbody id="rep-sent-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="reporter-auth-gate" class="auth-gate" hidden>
+    <form id="reporter-gate-form" class="card auth-card">
+      <span class="brand-badge">REPORTER DESK</span>
+      <h2>Sign in to Reporter Portal</h2>
+      <p class="muted">Enter your name and Reporter passcode (<code>reporter24</code>) to submit articles.</p>
+      <label class="field">
+        <span>Username / Name</span>
+        <input id="rep-gate-username" type="text" placeholder="reporter name" required />
+      </label>
+      <label class="field">
+        <span>Passcode</span>
+        <div class="password-wrap">
+          <input id="rep-gate-password" type="password" placeholder="••••••" required />
+          <button type="button" id="toggle-rep-gate-password" class="eye-btn" aria-label="Show password" aria-pressed="false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+      </label>
+      <p id="rep-gate-error" class="muted" style="color: #b91c1c;"></p>
+      <div class="form-actions">
+        <a href="./viewer.html" class="btn-outline">Back to Viewer</a>
+        <button type="submit" class="btn-primary">Sign in</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="./reporter.js"></script>
+</body>
+</html>
