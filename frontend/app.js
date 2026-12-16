@@ -684,6 +684,7 @@ function renderDate() {
 }
 
 function renderTicker() {
+  if (!el.breakingTicker) return;
   const tickerStories = state.stories.slice(0, 3);
   el.breakingTicker.innerHTML = tickerStories
     .map(
@@ -1348,6 +1349,15 @@ function bindEvents() {
 function init() {
   renderAll();
   bindEvents();
+  window.addEventListener("storage", (e) => {
+    if (e.key === STORAGE_STORIES_KEY) {
+      state.stories = loadSharedStories();
+      renderTicker();
+      renderLeadAndWire();
+      renderMostRead();
+      renderFeed();
+    }
+  });
 }
 
 init();

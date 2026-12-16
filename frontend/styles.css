@@ -202,6 +202,26 @@ select {
   padding-block: 16px;
 }
 
+.brand-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.brand-wrap .utility-meta {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.brand-logo {
+  height: 62px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  flex-shrink: 0;
+}
+
 .brand-kicker {
   margin: 4px 0 0;
   font-size: 0.75rem;
@@ -1543,4 +1563,63 @@ select {
   background: var(--bg-page);
   border-top: 1px solid rgba(255, 255, 255, 0.55);
   box-shadow: 0 -4px 14px rgba(168, 162, 152, 0.25);
+}
+
+/* Full-width Footer Wordmark & Social Icon Buttons */
+.site-footer {
+  padding-bottom: 0;
+}
+
+.footer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.footer-social {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.social-icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  box-shadow: var(--neo-raised-sm);
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.social-icon-btn:hover {
+  color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.social-icon-btn:active {
+  box-shadow: var(--neo-inset);
+  transform: translateY(0);
+}
+
+.footer-wordmark-wrap {
+  margin-top: 24px;
+  padding-block: 18px 22px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.footer-wordmark {
+  margin: 0;
+  width: 100%;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: clamp(2rem, 6.2vw, 5.2rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
 }

@@ -219,8 +219,9 @@ function loadStories() {
 function saveStories(stories) {
   try {
     localStorage.setItem(STORAGE_STORIES_KEY, JSON.stringify(stories));
+    return true;
   } catch {
-    // Ignore storage error
+    return false;
   }
 }
 
@@ -307,14 +308,14 @@ function compressImageFile(file) {
       const img = new Image();
       img.onerror = () => reject(new Error("Invalid image"));
       img.onload = () => {
-        const maxWidth = 1200;
+        const maxWidth = 800;
         const scale = img.width > maxWidth ? maxWidth / img.width : 1;
         const canvas = document.createElement("canvas");
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.8));
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
       };
       img.src = reader.result;
     };
@@ -499,7 +500,11 @@ el.storyForm.addEventListener("submit", (e) => {
     el.formStatus.textContent = "Published! Live on viewer.html.";
   }
 
-  saveStories(stories);
+  const saved = saveStories(stories);
+  if (!saved) {
+    el.formStatus.textContent = "Storage limit reached—try fewer or smaller pictures.";
+    return;
+  }
   resetForm();
   renderAll();
 });
