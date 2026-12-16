@@ -1,3 +1,7 @@
+const API_BASE = window.location.port === "5000" ? "" : "http://localhost:5000";
+const AUTH_TOKEN_KEY = "tnu24_token";
+const AUTH_USER_KEY = "tnu24_user";
+const REPORTER_USER_KEY = "tnu24_reporter_user";
 const STORAGE_REPORTERS_KEY = "tnu24_reporters";
 const STORAGE_SUBMISSIONS_KEY = "tnu24_submissions";
 
@@ -150,16 +154,60 @@ function renderTables() {
   }
 }
 
+async function uploadReporterFiles(files) {
+  const token = localStorage.getItem(AUTH_TOKEN_KEY) || "";
+  const formData = new FormData();
+  files.forEach((f) => formData.append("images", f));
+  const res = await fetch(`${API_BASE}/api/uploads`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) throw new Error(data.error || "Upload failed");
+  return data.urls;
+}
+
+async function syncReporterBackend() {
+  const token = localStorage.getItem(AUTH_TOKEN_KEY) || "";
+  if (!token) return;
+  try {
+    const [rRes, sRes] = await Promise.all([
+      fetch(`${API_BASE}/api/reporters`, { headers: { Authorization: `Bearer ${token}` } }),
+      fetch(`${API_BASE}/api/submissions`, { headers: { Authorization: `Bearer ${token}` } })
+    ]);
+    const rData = await rRes.json();
+    const sData = await sRes.json();
+    if (rRes.ok && rData.ok) saveStorageList(STORAGE_REPORTERS_KEY, rData.reporters);
+    if (sRes.ok && sData.ok) saveStorageList(STORAGE_SUBMISSIONS_KEY, sData.submissions);
+    renderTables();
+  } catch {
+    // Fallback to localStorage
+  }
+}
+
 el.imageFile.addEventListener("change", async (e) => {
   const files = Array.from(e.target.files || []);
   if (files.length === 0) return;
+  el.status.textContent = `Uploading ${files.length} ${files.length === 1 ? "picture" : "pictures"}...`;
   try {
-    const compressed = await Promise.all(files.map((f) => compressImageFile(f)));
-    subImages.push(...compressed);
+    const urls = await uploadReporterFiles(files);
+    subImages.push(...urls);
     renderImagePreviews();
-    el.imageFile.value = "";
-  } catch {
-    el.status.textContent = "Could not load one or more selected images.";
+    el.status.textContent = `Uploaded ${urls.length} ${urls.length === 1 ? "picture" : "pictures"}.`;
+  } catch (err) {
+    if (err instanceof TypeError) {
+      try {
+        const compressed = await Promise.all(files.map((f) => compressImageFile(f)));
+        subImages.push(...compressed);
+        renderImagePreviews();
+        el.status.textContent = `Attached ${compressed.length} ${compressed.length === 1 ? "picture" : "pictures"}.`;
+        return;
+      } catch {
+        // Fall through
+      }
+    }
+    el.status.textContent = err.message || "Could not upload selected images.";
   }
 });
 
@@ -186,7 +234,7 @@ el.clearImagesBtn.addEventListener("click", () => {
   renderImagePreviews();
 });
 
-el.form.addEventListener("submit", (e) => {
+el.form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const bodyParagraphs = el.body.value
     .split(/\n\s*\n/)
@@ -197,13 +245,7 @@ el.form.addEventListener("submit", (e) => {
     .map((p) => p.trim())
     .filter(Boolean);
 
-  const nowTime = new Date().toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit"
-  });
-
-  const newSubmission = {
-    id: `sub-${Date.now()}`,
+  const payload = {
     reporter: el.reporter.value.trim(),
     category: el.category.value,
     district: el.district.value,
@@ -213,155 +255,32 @@ el.form.addEventListener("submit", (e) => {
     summaryBn: el.summaryBn.value.trim(),
     body: bodyParagraphs,
     bodyBn: bodyBnParagraphs,
-    image: subImages[0] || "",
-    images: [...subImages],
-    sentAt: `Sent at ${nowTime}`
+    images: [...subImages]
   };
 
-  const submissions = readStorageList(STORAGE_SUBMISSIONS_KEY);
-  submissions.unshift(newSubmission);
-  saveStorageList(STORAGE_SUBMISSIONS_KEY, submissions);
-
-  el.form.reset();
-  subImages = [];
-  renderImagePreviews();
-  el.status.textContent = "Sent! Admin can now verify and approve/reject in admin.html.";
-  if (el.taskFilter) {
-  el.taskFilter.addEventListener("change", renderMyAssignedTask);
-}
-
-if (el.myTaskBox) {
-  el.myTaskBox.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-use-task]");
-    if (!btn) return;
-    el.reporter.value = btn.dataset.useTask;
-    el.district.value = btn.dataset.useDistrict;
-    document.getElementById("submit-news").scrollIntoView({ behavior: "smooth" });
-    el.title.focus();
-  });
-}
-
-const API_BASE = "http://localhost:5000";
-const AUTH_TOKEN_KEY = "tnu24_token";
-const AUTH_USER_KEY = "tnu24_user";
-const REPORTER_USER_KEY = "tnu24_reporter_user";
-
-function initReporterSession() {
-  const gate = document.getElementById("reporter-auth-gate");
-  const userLabel = document.getElementById("reporter-user-label");
-  const logoutBtn = document.getElementById("reporter-logout-btn");
-  const gateForm = document.getElementById("reporter-gate-form");
-  const gateUser = document.getElementById("rep-gate-username");
-  const gatePass = document.getElementById("rep-gate-password");
-  const toggleGatePass = document.getElementById("toggle-rep-gate-password");
-  const gateError = document.getElementById("rep-gate-error");
-
-  function applyReporterIdentity(signedInReporter) {
-    if (userLabel) userLabel.textContent = `Signed in as ${signedInReporter}`;
-    if (el.reporter && !el.reporter.value) {
-      el.reporter.value = signedInReporter;
-    }
-    if (el.taskFilter) {
-      const match = Array.from(el.taskFilter.options).find(
-        (opt) => opt.value.toLowerCase() === signedInReporter.toLowerCase()
-      );
-      if (match) {
-        el.taskFilter.value = match.value;
-        renderMyAssignedTask();
-      }
-    }
-  }
-
-  async function verifySession() {
-    let token = "";
-    try {
-      token = localStorage.getItem(AUTH_TOKEN_KEY) || "";
-    } catch {
-      token = "";
-    }
-    if (!token) {
-      if (gate) gate.hidden = false;
-      if (userLabel) userLabel.textContent = "";
+  try {
+    const token = localStorage.getItem(AUTH_TOKEN_KEY) || "";
+    const res = await fetch(`${API_BASE}/api/submissions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      el.status.textContent = data.error || "Could not send article.";
       return;
     }
-
-    try {
-      const res = await fetch(`${API_BASE}/api/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (res.ok && data.ok && data.user && data.user.role === "reporter") {
-        if (gate) gate.hidden = true;
-        applyReporterIdentity(data.user.displayName || data.user.username);
-        return;
-      }
-    } catch {
-      // Session check failed
-    }
-    if (gate) gate.hidden = false;
-    if (userLabel) userLabel.textContent = "";
+    el.form.reset();
+    subImages = [];
+    renderImagePreviews();
+    el.status.textContent = "Sent to backend! Admin can now verify and approve/reject in admin.html.";
+    await syncReporterBackend();
+  } catch {
+    el.status.textContent = "Cannot reach backend server on http://localhost:5000.";
   }
-
-  if (toggleGatePass && gatePass) {
-    toggleGatePass.addEventListener("click", () => {
-      const showing = gatePass.type === "text";
-      gatePass.type = showing ? "password" : "text";
-      toggleGatePass.setAttribute("aria-pressed", String(!showing));
-      toggleGatePass.setAttribute("aria-label", showing ? "Show password" : "Hide password");
-    });
-  }
-
-  if (gateForm) {
-    gateForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const username = gateUser.value.trim();
-      const password = gatePass.value;
-      gateError.textContent = "";
-
-      try {
-        const res = await fetch(`${API_BASE}/api/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password, role: "reporter" })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          gateError.textContent = data.error || "Incorrect passcode. Use: reporter24";
-          return;
-        }
-        localStorage.setItem(AUTH_TOKEN_KEY, data.token);
-        localStorage.setItem(AUTH_USER_KEY, JSON.stringify(data.user));
-        localStorage.setItem(REPORTER_USER_KEY, data.user.displayName || data.user.username);
-        verifySession();
-      } catch {
-        gateError.textContent = "Cannot reach auth server on http://localhost:5000";
-      }
-    });
-  }
-
-  if (logoutBtn) {
-    logoutBtn.addEventListener("click", async () => {
-      try {
-        await fetch(`${API_BASE}/api/auth/logout`, { method: "POST" });
-      } catch {
-        // Ignore
-      }
-      try {
-        localStorage.removeItem(AUTH_TOKEN_KEY);
-        localStorage.removeItem(AUTH_USER_KEY);
-        localStorage.removeItem(REPORTER_USER_KEY);
-      } catch {
-        // Ignore
-      }
-      window.location.href = "./viewer.html";
-    });
-  }
-
-  verifySession();
-}
-
-renderTables();
-initReporterSession();
 });
 
 if (el.taskFilter) {
@@ -379,11 +298,6 @@ if (el.myTaskBox) {
   });
 }
 
-const API_BASE = "http://localhost:5000";
-const AUTH_TOKEN_KEY = "tnu24_token";
-const AUTH_USER_KEY = "tnu24_user";
-const REPORTER_USER_KEY = "tnu24_reporter_user";
-
 function initReporterSession() {
   const gate = document.getElementById("reporter-auth-gate");
   const userLabel = document.getElementById("reporter-user-label");
@@ -431,6 +345,7 @@ function initReporterSession() {
       if (res.ok && data.ok && data.user && data.user.role === "reporter") {
         if (gate) gate.hidden = true;
         applyReporterIdentity(data.user.displayName || data.user.username);
+        syncReporterBackend();
         return;
       }
     } catch {
@@ -452,7 +367,7 @@ function initReporterSession() {
   if (gateForm) {
     gateForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const username = gateUser.value.trim();
+      const phone = gateUser.value.trim();
       const password = gatePass.value;
       gateError.textContent = "";
 
@@ -460,11 +375,11 @@ function initReporterSession() {
         const res = await fetch(`${API_BASE}/api/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password, role: "reporter" })
+          body: JSON.stringify({ phone, password, role: "reporter" })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          gateError.textContent = data.error || "Incorrect passcode. Use: reporter24";
+          gateError.textContent = data.error || "Invalid registered phone number or password.";
           return;
         }
         localStorage.setItem(AUTH_TOKEN_KEY, data.token);
@@ -500,3 +415,18 @@ function initReporterSession() {
 
 renderTables();
 initReporterSession();
+
+if (el.taskFilter) {
+  el.taskFilter.addEventListener("change", renderMyAssignedTask);
+}
+
+if (el.myTaskBox) {
+  el.myTaskBox.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-use-task]");
+    if (!btn) return;
+    el.reporter.value = btn.dataset.useTask;
+    el.district.value = btn.dataset.useDistrict;
+    document.getElementById("submit-news").scrollIntoView({ behavior: "smooth" });
+    el.title.focus();
+  });
+}

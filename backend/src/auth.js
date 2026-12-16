@@ -9,16 +9,19 @@ function getJwtSecret() {
   return process.env.JWT_SECRET || "tripura-news-update-24-dev-secret-change-in-prod";
 }
 
-function getDeskPasscode(role) {
-  return role === "admin"
-    ? process.env.ADMIN_PASSCODE || "tripura24"
-    : process.env.REPORTER_PASSCODE || "reporter24";
+function normalizePhone(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length > 10 && digits.startsWith("91")) {
+    return digits.slice(-10);
+  }
+  return digits;
 }
 
 function signUserToken(user) {
   return jwt.sign(
     {
       sub: user.id,
+      phone: user.phone,
       username: user.username,
       displayName: user.display_name,
       role: user.role
@@ -49,47 +52,24 @@ export function requireAuth(allowedRoles = []) {
 }
 
 router.post("/login", (req, res) => {
-  const rawUsername = String(req.body?.username || "").trim();
+  const phone = normalizePhone(req.body?.phone ?? req.body?.username);
   const password = String(req.body?.password || "");
   const role = req.body?.role === "reporter" ? "reporter" : "admin";
 
-  if (!rawUsername || !password) {
-    return res.status(400).json({ ok: false, error: "Username and passcode are required" });
+  if (phone.length < 6 || !password) {
+    return res
+      .status(400)
+      .json({ ok: false, error: "Valid phone number and password are required" });
   }
 
-  const normalized = rawUsername.toLowerCase();
-  const roleAlias = `${normalized}-${role}`;
-  let user = db
+  const user = db
     .prepare(
-      "SELECT id, username, display_name, role, password_hash FROM users WHERE (username = ? OR username = ?) AND role = ?"
+      "SELECT id, username, phone, display_name, role, password_hash FROM users WHERE phone = ? AND role = ?"
     )
-    .get(normalized, roleAlias, role);
+    .get(phone, role);
 
-  if (user) {
-    const valid = bcrypt.compareSync(password, user.password_hash);
-    if (!valid) {
-      return res.status(401).json({ ok: false, error: "Incorrect passcode" });
-    }
-  } else {
-    const deskPasscode = getDeskPasscode(role);
-    if (password !== deskPasscode) {
-      return res.status(401).json({ ok: false, error: "Incorrect passcode" });
-    }
-    const existingAnyRole = db
-      .prepare("SELECT id FROM users WHERE username = ?")
-      .get(normalized);
-    const uniqueUsername = existingAnyRole ? roleAlias : normalized;
-    const newId = `user-${Date.now()}`;
-    const hash = bcrypt.hashSync(password, 10);
-    db.prepare(
-      "INSERT INTO users (id, username, display_name, role, password_hash) VALUES (?, ?, ?, ?, ?)"
-    ).run(newId, uniqueUsername, rawUsername, role, hash);
-    user = {
-      id: newId,
-      username: uniqueUsername,
-      display_name: rawUsername,
-      role
-    };
+  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    return res.status(401).json({ ok: false, error: "Invalid registered phone number or password" });
   }
 
   const token = signUserToken(user);
@@ -98,10 +78,43 @@ router.post("/login", (req, res) => {
     token,
     user: {
       id: user.id,
+      phone: user.phone,
       username: user.username,
       displayName: user.display_name,
       role: user.role
     }
+  });
+});
+
+router.post("/register-reporter", requireAuth(["admin"]), (req, res) => {
+  const name = String(req.body?.name || "").trim();
+  const phone = normalizePhone(req.body?.phone);
+  const password = String(req.body?.password || "");
+
+  if (!name || phone.length < 6 || password.length < 4) {
+    return res.status(400).json({
+      ok: false,
+      error: "Name, valid phone number, and password (min 4 chars) are required"
+    });
+  }
+
+  const existing = db
+    .prepare("SELECT id FROM users WHERE phone = ? AND role = 'reporter'")
+    .get(phone);
+  if (existing) {
+    return res.status(409).json({ ok: false, error: "A reporter with this phone number is already registered" });
+  }
+
+  const id = `user-${Date.now()}`;
+  const username = `rep-${phone}`;
+  const hash = bcrypt.hashSync(password, 10);
+  db.prepare(
+    "INSERT INTO users (id, username, phone, display_name, role, password_hash) VALUES (?, ?, ?, ?, 'reporter', ?)"
+  ).run(id, username, phone, name, hash);
+
+  return res.status(201).json({
+    ok: true,
+    reporter: { id, name, phone }
   });
 });
 
@@ -110,6 +123,7 @@ router.get("/me", requireAuth(), (req, res) => {
     ok: true,
     user: {
       id: req.user.sub,
+      phone: req.user.phone,
       username: req.user.username,
       displayName: req.user.displayName,
       role: req.user.role

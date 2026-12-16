@@ -77,6 +77,7 @@ export function initDatabase() {
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       username TEXT NOT NULL UNIQUE,
+      phone TEXT DEFAULT '',
       display_name TEXT NOT NULL,
       role TEXT NOT NULL CHECK (role IN ('admin', 'reporter')),
       password_hash TEXT NOT NULL,
@@ -88,6 +89,12 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_stories_featured ON stories(featured);
     CREATE INDEX IF NOT EXISTS idx_stories_created ON stories(created_at DESC);
   `);
+
+  const userCols = db.prepare("PRAGMA table_info(users)").all().map((c) => c.name);
+  if (!userCols.includes("phone")) {
+    db.exec("ALTER TABLE users ADD COLUMN phone TEXT DEFAULT '';");
+  }
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_role ON users(phone, role) WHERE phone <> '';");
 
   const storyCount = db.prepare("SELECT COUNT(*) AS count FROM stories").get().count;
   if (storyCount === 0) {
@@ -138,15 +145,43 @@ export function initDatabase() {
     );
   }
 
-  const userCount = db.prepare("SELECT COUNT(*) AS count FROM users").get().count;
-  if (userCount === 0) {
-    const insertUser = db.prepare(
-      "INSERT INTO users (id, username, display_name, role, password_hash) VALUES (?, ?, ?, ?, ?)"
+  const adminPhone = process.env.ADMIN_PHONE || "123456789";
+  const reporterPhone = process.env.REPORTER_PHONE || "123456789";
+  const adminPass = process.env.ADMIN_PASSCODE || "1234567890";
+  const reporterPass = process.env.REPORTER_PASSCODE || "0123456789";
+
+  const existingAdmin = db.prepare("SELECT id FROM users WHERE username = 'admin' AND role = 'admin'").get();
+  if (existingAdmin) {
+    db.prepare("UPDATE users SET phone = ?, password_hash = ? WHERE id = ?").run(
+      adminPhone,
+      bcrypt.hashSync(adminPass, 10),
+      existingAdmin.id
     );
-    const adminPass = process.env.ADMIN_PASSCODE || "tripura24";
-    const reporterPass = process.env.REPORTER_PASSCODE || "reporter24";
-    insertUser.run("user-admin", "admin", "Admin", "admin", bcrypt.hashSync(adminPass, 10));
-    insertUser.run("user-reporter", "reporter", "Reporter", "reporter", bcrypt.hashSync(reporterPass, 10));
+  } else {
+    db.prepare(
+      "INSERT INTO users (id, username, phone, display_name, role, password_hash) VALUES (?, ?, ?, ?, ?, ?)"
+    ).run("user-admin", "admin", adminPhone, "Admin", "admin", bcrypt.hashSync(adminPass, 10));
+  }
+
+  const existingRep = db.prepare("SELECT id FROM users WHERE username = 'reporter' AND role = 'reporter'").get();
+  if (existingRep) {
+    db.prepare("UPDATE users SET phone = ?, display_name = ?, password_hash = ? WHERE id = ?").run(
+      reporterPhone,
+      "Anirban Debbarma",
+      bcrypt.hashSync(reporterPass, 10),
+      existingRep.id
+    );
+  } else {
+    db.prepare(
+      "INSERT INTO users (id, username, phone, display_name, role, password_hash) VALUES (?, ?, ?, ?, ?, ?)"
+    ).run(
+      "user-reporter",
+      "reporter",
+      reporterPhone,
+      "Anirban Debbarma",
+      "reporter",
+      bcrypt.hashSync(reporterPass, 10)
+    );
   }
 }
 

@@ -36,14 +36,14 @@ const UI_TEXT = {
     roleAdmin: "Login as Admin",
     roleReporter: "Login as Reporter",
     loginTitle: "Newsroom Login",
-    loginHintAdmin: "Sign in with your name and Admin passcode (tripura24) to open the Admin Portal.",
-    loginHintReporter: "Sign in with your name and Reporter passcode (reporter24) to open the Reporter Desk.",
-    loginUserLabel: "Username / Name",
-    loginPassLabel: "Passcode",
+    loginHintAdmin: "Sign in with your registered Admin phone number and password.",
+    loginHintReporter: "Sign in with your registered Reporter phone number and password.",
+    loginUserLabel: "Registered Phone Number",
+    loginPassLabel: "Password",
     loginSubmitAdmin: "Sign in to Admin",
     loginSubmitReporter: "Sign in to Reporter Desk",
-    loginInvalidAdmin: "Incorrect passcode. Use Admin passcode: tripura24",
-    loginInvalidReporter: "Incorrect passcode. Use Reporter passcode: reporter24",
+    loginInvalidAdmin: "Invalid registered Admin phone number or password.",
+    loginInvalidReporter: "Invalid registered Reporter phone number or password.",
     weatherTitle: "Tripura Weather Update",
     weatherSubtitle: "District-wise temperature, rainfall & IMD outlook across Tripura",
     weatherAdvisoryTitle: "IMD Yellow Alert:",
@@ -114,14 +114,14 @@ const UI_TEXT = {
     roleAdmin: "অ্যাডমিন লগইন",
     roleReporter: "রিপোর্টার লগইন",
     loginTitle: "নিউজরুম লগইন",
-    loginHintAdmin: "অ্যাডমিন পোর্টালে প্রবেশ করতে আপনার নাম ও পাসকোড (tripura24) দিন।",
-    loginHintReporter: "রিপোর্টার ডেস্কে প্রবেশ করতে আপনার নাম ও পাসকোড (reporter24) দিন।",
-    loginUserLabel: "ব্যবহারকারীর নাম",
-    loginPassLabel: "পাসকোড",
+    loginHintAdmin: "নিবন্ধিত অ্যাডমিন ফোন নম্বর এবং পাসওয়ার্ড দিয়ে সাইন ইন করুন।",
+    loginHintReporter: "নিবন্ধিত রিপোর্টার ফোন নম্বর এবং পাসওয়ার্ড দিয়ে সাইন ইন করুন।",
+    loginUserLabel: "নিবন্ধিত ফোন নম্বর",
+    loginPassLabel: "পাসওয়ার্ড",
     loginSubmitAdmin: "অ্যাডমিনে প্রবেশ করুন",
     loginSubmitReporter: "রিপোর্টার ডেস্কে প্রবেশ করুন",
-    loginInvalidAdmin: "পাসকোড সঠিক নয়। অ্যাডমিন পাসকোড: tripura24",
-    loginInvalidReporter: "পাসকোড সঠিক নয়। রিপোর্টার পাসকোড: reporter24",
+    loginInvalidAdmin: "নিবন্ধিত অ্যাডমিন ফোন নম্বর বা পাসওয়ার্ড সঠিক নয়।",
+    loginInvalidReporter: "নিবন্ধিত রিপোর্টার ফোন নম্বর বা পাসওয়ার্ড সঠিক নয়।",
     weatherTitle: "ত্রিপুরা আবহাওয়া আপডেট",
     weatherSubtitle: "ত্রিপুরার সব জেলার তাপমাত্রা, বৃষ্টিপাত ও আবহাওয়া দপ্তরের পূর্বাভাস",
     weatherAdvisoryTitle: "আবহাওয়া সতর্কতা (হলুদ):",
@@ -501,6 +501,7 @@ const DISTRICTS = [
   "South Tripura"
 ];
 
+const API_BASE = window.location.port === "5000" ? "" : "http://localhost:5000";
 const STORAGE_STORIES_KEY = "tnu24_stories";
 const STORAGE_SUBSCRIBERS_KEY = "tnu24_subscribers";
 
@@ -931,6 +932,9 @@ function openArticleModal(storyId) {
 
   activeModalStory = story;
   story.reads += 1;
+  fetch(`${API_BASE}/api/stories/${encodeURIComponent(story.id)}/read`, {
+    method: "POST"
+  }).catch(() => { });
 
   renderModalContent(story);
   el.copyStatus.textContent = "";
@@ -1194,8 +1198,8 @@ function bindEvents() {
   el.emptyResetBtn.addEventListener("click", resetFilters);
   el.maintenanceBackBtn.addEventListener("click", resetFilters);
 
-  el.refreshBtn.addEventListener("click", () => {
-    state.stories = loadSharedStories();
+  el.refreshBtn.addEventListener("click", async () => {
+    await syncStoriesFromBackend();
     const locale = state.lang === "bn" ? "bn-IN" : "en-IN";
     const now = new Date().toLocaleTimeString(locale, {
       hour: "2-digit",
@@ -1240,7 +1244,7 @@ function bindEvents() {
         loginRole === "admin" ? t("loginSubmitAdmin") : t("loginSubmitReporter");
     }
     if (el.loginUsername) {
-      el.loginUsername.placeholder = loginRole === "admin" ? "admin" : "reporter name";
+      el.loginUsername.placeholder = "10-digit phone number";
     }
     if (el.loginError) {
       el.loginError.textContent = "";
@@ -1292,16 +1296,16 @@ function bindEvents() {
   if (el.loginForm) {
     el.loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const username = el.loginUsername.value.trim();
+      const phone = el.loginUsername.value.trim();
       const password = el.loginPassword.value;
-      if (!username || !password) return;
+      if (!phone || !password) return;
 
       el.loginError.textContent = "";
       try {
-        const res = await fetch("http://localhost:5000/api/auth/login", {
+        const res = await fetch(`${API_BASE}/api/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password, role: loginRole })
+          body: JSON.stringify({ phone, password, role: loginRole })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
@@ -1346,7 +1350,22 @@ function bindEvents() {
   });
 }
 
-function init() {
+async function syncStoriesFromBackend() {
+  try {
+    const res = await fetch(`${API_BASE}/api/stories`);
+    const data = await res.json();
+    if (res.ok && data.ok && Array.isArray(data.stories) && data.stories.length > 0) {
+      state.stories = data.stories;
+      return;
+    }
+  } catch {
+    // Fallback to localStorage
+  }
+  state.stories = loadSharedStories();
+}
+
+async function init() {
+  await syncStoriesFromBackend();
   renderAll();
   bindEvents();
   window.addEventListener("storage", (e) => {

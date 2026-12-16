@@ -1,3 +1,7 @@
+const API_BASE = window.location.port === "5000" ? "" : "http://localhost:5000";
+const AUTH_TOKEN_KEY = "tnu24_token";
+const AUTH_USER_KEY = "tnu24_user";
+const ADMIN_USER_KEY = "tnu24_admin_user";
 const STORAGE_STORIES_KEY = "tnu24_stories";
 const STORAGE_SUBSCRIBERS_KEY = "tnu24_subscribers";
 
@@ -435,7 +439,53 @@ function startEditStory(id) {
   document.getElementById("publish").scrollIntoView({ behavior: "smooth" });
 }
 
-el.storyForm.addEventListener("submit", (e) => {
+async function apiRequest(path, options = {}) {
+  const token = localStorage.getItem(AUTH_TOKEN_KEY) || "";
+  const headers = { ...(options.headers || {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || "Request failed");
+  }
+  return data;
+}
+
+async function uploadFilesToBackend(files) {
+  const token = localStorage.getItem(AUTH_TOKEN_KEY) || "";
+  const formData = new FormData();
+  files.forEach((f) => formData.append("images", f));
+  const res = await fetch(`${API_BASE}/api/uploads`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: formData
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) throw new Error(data.error || "Upload failed");
+  return data.urls;
+}
+
+async function syncAdminFromBackend() {
+  try {
+    const [sData, rData, subData] = await Promise.all([
+      apiRequest("/api/stories"),
+      apiRequest("/api/reporters"),
+      apiRequest("/api/submissions")
+    ]);
+    stories = sData.stories;
+    reporters = rData.reporters;
+    submissions = subData.submissions;
+    saveStories(stories);
+    saveList(STORAGE_REPORTERS_KEY, reporters);
+    saveList(STORAGE_SUBMISSIONS_KEY, submissions);
+    renderAll();
+    renderReportersSection();
+  } catch {
+    // Keep local fallback if unauthenticated or offline
+  }
+}
+
+el.storyForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const editId = el.editStoryId.value;
   const isFeatured = el.featured.checked;
@@ -449,64 +499,43 @@ el.storyForm.addEventListener("submit", (e) => {
     .map((p) => p.trim())
     .filter(Boolean);
 
-  if (isFeatured) {
-    stories = stories.map((s) => ({ ...s, featured: false }));
-  }
+  const payload = {
+    category: el.category.value,
+    district: el.district.value,
+    palette: PALETTES[el.palette.value] || PALETTES.crimson,
+    author: el.author.value.trim(),
+    authorBn: el.authorBn.value.trim() || el.author.value.trim(),
+    title: el.title.value.trim(),
+    titleBn: el.titleBn.value.trim(),
+    summary: el.summary.value.trim(),
+    summaryBn: el.summaryBn.value.trim(),
+    body: bodyParagraphs,
+    bodyBn: bodyBnParagraphs,
+    images: [...currentImages],
+    featured: isFeatured
+  };
 
-  if (editId) {
-    stories = stories.map((s) =>
-      s.id === editId
-        ? {
-            ...s,
-            category: el.category.value,
-            district: el.district.value,
-            palette: PALETTES[el.palette.value] || s.palette,
-            author: el.author.value.trim(),
-            authorBn: el.authorBn.value.trim() || el.author.value.trim(),
-            title: el.title.value.trim(),
-            titleBn: el.titleBn.value.trim(),
-            summary: el.summary.value.trim(),
-            summaryBn: el.summaryBn.value.trim(),
-            body: bodyParagraphs,
-            bodyBn: bodyBnParagraphs,
-            image: currentImages[0] || "",
-            images: [...currentImages],
-            featured: isFeatured
-          }
-        : s
-    );
-    el.formStatus.textContent = "Story updated and synced to viewer.html.";
-  } else {
-    const newStory = {
-      id: `story-${Date.now()}`,
-      category: el.category.value,
-      district: el.district.value,
-      palette: PALETTES[el.palette.value] || PALETTES.crimson,
-      author: el.author.value.trim(),
-      authorBn: el.authorBn.value.trim() || el.author.value.trim(),
-      title: el.title.value.trim(),
-      titleBn: el.titleBn.value.trim(),
-      summary: el.summary.value.trim(),
-      summaryBn: el.summaryBn.value.trim(),
-      body: bodyParagraphs,
-      bodyBn: bodyBnParagraphs,
-      image: currentImages[0] || "",
-      images: [...currentImages],
-      minutesAgo: 0,
-      reads: 1,
-      featured: isFeatured
-    };
-    stories.unshift(newStory);
-    el.formStatus.textContent = "Published! Live on viewer.html.";
+  try {
+    if (editId) {
+      await apiRequest(`/api/stories/${encodeURIComponent(editId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      el.formStatus.textContent = "Story updated in SQLite & live on viewer.html.";
+    } else {
+      await apiRequest("/api/stories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      el.formStatus.textContent = "Published to SQLite! Live on viewer.html.";
+    }
+    await syncAdminFromBackend();
+    resetForm();
+  } catch (err) {
+    el.formStatus.textContent = err.message || "Could not save story to backend.";
   }
-
-  const saved = saveStories(stories);
-  if (!saved) {
-    el.formStatus.textContent = "Storage limit reached—try fewer or smaller pictures.";
-    return;
-  }
-  resetForm();
-  renderAll();
 });
 
 el.cancelEditBtn.addEventListener("click", () => {
@@ -517,13 +546,25 @@ el.cancelEditBtn.addEventListener("click", () => {
 el.imageFile.addEventListener("change", async (e) => {
   const files = Array.from(e.target.files || []);
   if (files.length === 0) return;
+  el.formStatus.textContent = `Uploading ${files.length} ${files.length === 1 ? "picture" : "pictures"}...`;
   try {
-    const compressedList = await Promise.all(files.map((f) => compressImageFile(f)));
-    currentImages.push(...compressedList);
+    const urls = await uploadFilesToBackend(files);
+    currentImages.push(...urls);
     renderImagePreviews();
-    el.imageFile.value = "";
-  } catch {
-    el.formStatus.textContent = "Could not load one or more selected image files.";
+    el.formStatus.textContent = `Uploaded ${urls.length} ${urls.length === 1 ? "picture" : "pictures"}.`;
+  } catch (err) {
+    if (err instanceof TypeError) {
+      try {
+        const compressedList = await Promise.all(files.map((f) => compressImageFile(f)));
+        currentImages.push(...compressedList);
+        renderImagePreviews();
+        el.formStatus.textContent = `Attached ${compressedList.length} ${compressedList.length === 1 ? "picture" : "pictures"}.`;
+        return;
+      } catch {
+        // Fall through
+      }
+    }
+    el.formStatus.textContent = err.message || "Could not upload selected image files.";
   }
 });
 
@@ -549,21 +590,23 @@ el.clearImageBtn.addEventListener("click", () => {
   setImagesList([]);
 });
 
-el.storiesTbody.addEventListener("click", (e) => {
+el.storiesTbody.addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-action]");
   if (!btn) return;
   const { action, id } = btn.dataset;
 
-  if (action === "feature") {
-    stories = stories.map((s) => ({ ...s, featured: s.id === id }));
-    saveStories(stories);
-    renderAll();
-  } else if (action === "edit") {
-    startEditStory(id);
-  } else if (action === "delete") {
-    stories = stories.filter((s) => s.id !== id);
-    saveStories(stories);
-    renderAll();
+  try {
+    if (action === "feature") {
+      await apiRequest(`/api/stories/${encodeURIComponent(id)}/feature`, { method: "PATCH" });
+      await syncAdminFromBackend();
+    } else if (action === "edit") {
+      startEditStory(id);
+    } else if (action === "delete") {
+      await apiRequest(`/api/stories/${encodeURIComponent(id)}`, { method: "DELETE" });
+      await syncAdminFromBackend();
+    }
+  } catch (err) {
+    el.formStatus.textContent = err.message || "Action failed.";
   }
 });
 
@@ -584,11 +627,6 @@ el.resetDemoBtn.addEventListener("click", () => {
   el.formStatus.textContent = "Reset to default 8 Tripura stories.";
   renderAll();
 });
-
-const ADMIN_USER_KEY = "tnu24_admin_user";
-const AUTH_TOKEN_KEY = "tnu24_token";
-const AUTH_USER_KEY = "tnu24_user";
-const API_BASE = "http://localhost:5000";
 
 function checkAdminAuth() {
   const gate = document.getElementById("admin-auth-gate");
@@ -623,6 +661,7 @@ function checkAdminAuth() {
         if (userLabel) {
           userLabel.textContent = `Signed in as ${data.user.displayName || data.user.username}`;
         }
+        syncAdminFromBackend();
         return;
       }
     } catch {
@@ -644,7 +683,7 @@ function checkAdminAuth() {
   if (gateForm) {
     gateForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const username = gateUser.value.trim();
+      const phone = gateUser.value.trim();
       const password = gatePass.value;
       gateError.textContent = "";
 
@@ -652,11 +691,11 @@ function checkAdminAuth() {
         const res = await fetch(`${API_BASE}/api/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username, password, role: "admin" })
+          body: JSON.stringify({ phone, password, role: "admin" })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
-          gateError.textContent = data.error || "Incorrect passcode. Use: tripura24";
+          gateError.textContent = data.error || "Invalid registered phone number or password.";
           return;
         }
         localStorage.setItem(AUTH_TOKEN_KEY, data.token);
@@ -889,76 +928,58 @@ function initReportersSection() {
   });
 
   if (reporterForm) {
-    reporterForm.addEventListener("submit", (e) => {
+    reporterForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("rep-name").value.trim();
+      const phone = document.getElementById("rep-phone").value.trim();
+      const password = document.getElementById("rep-password").value;
       const district = document.getElementById("rep-district").value;
       const task = document.getElementById("rep-task").value.trim();
-      if (!name || !task) return;
+      if (!name || !phone || !password || !task) return;
 
-      reporters.unshift({
-        id: `rep-${Date.now()}`,
-        name,
-        district,
-        task,
-        status: "In Progress"
-      });
-      saveList(STORAGE_REPORTERS_KEY, reporters);
-      reporterForm.reset();
-      if (repStatus) repStatus.textContent = `Assigned task to ${name}.`;
-      renderReportersSection();
+      try {
+        await apiRequest("/api/auth/register-reporter", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, phone, password })
+        });
+        await apiRequest("/api/reporters", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, district, task })
+        });
+        reporterForm.reset();
+        if (repStatus) repStatus.textContent = `Registered ${name} (${phone}) and assigned task.`;
+        await syncAdminFromBackend();
+      } catch (err) {
+        if (repStatus) repStatus.textContent = err.message || "Could not register reporter.";
+      }
     });
   }
 
   if (reportersTbody) {
-    reportersTbody.addEventListener("click", (e) => {
+    reportersTbody.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-rep-action]");
       if (!btn) return;
       const { repAction, id } = btn.dataset;
       if (repAction === "remove") {
-        reporters = reporters.filter((r) => r.id !== id);
+        await apiRequest(`/api/reporters/${encodeURIComponent(id)}`, { method: "DELETE" });
+        await syncAdminFromBackend();
       }
-      saveList(STORAGE_REPORTERS_KEY, reporters);
-      renderReportersSection();
     });
   }
 
   if (submissionsTbody) {
-    submissionsTbody.addEventListener("click", (e) => {
+    submissionsTbody.addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-sub-action]");
       if (!btn) return;
       const { subAction, id } = btn.dataset;
-      const sub = submissions.find((s) => s.id === id);
-      if (!sub) return;
-
       if (subAction === "publish") {
-        stories.unshift({
-          id: `story-${Date.now()}`,
-          title: sub.title,
-          titleBn: sub.titleBn || "",
-          summary: sub.summary,
-          summaryBn: sub.summaryBn || "",
-          body: sub.body,
-          bodyBn: sub.bodyBn || [],
-          image: sub.image || (Array.isArray(sub.images) && sub.images[0]) || "",
-          images: Array.isArray(sub.images) ? sub.images : sub.image ? [sub.image] : [],
-          category: sub.category,
-          district: sub.district,
-          author: sub.reporter,
-          minutesAgo: 0,
-          reads: 1,
-          featured: false,
-          palette: PALETTES.crimson
-        });
-        saveStories(stories);
-        submissions = submissions.filter((s) => s.id !== id);
-        saveList(STORAGE_SUBMISSIONS_KEY, submissions);
-        renderAll();
-        renderReportersSection();
+        await apiRequest(`/api/submissions/${encodeURIComponent(id)}/approve`, { method: "POST" });
+        await syncAdminFromBackend();
       } else if (subAction === "reject") {
-        submissions = submissions.filter((s) => s.id !== id);
-        saveList(STORAGE_SUBMISSIONS_KEY, submissions);
-        renderReportersSection();
+        await apiRequest(`/api/submissions/${encodeURIComponent(id)}`, { method: "DELETE" });
+        await syncAdminFromBackend();
       }
     });
   }

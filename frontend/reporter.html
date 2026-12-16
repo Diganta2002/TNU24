@@ -188,13 +188,13 @@
     <form id="reporter-gate-form" class="card auth-card">
       <span class="brand-badge">REPORTER DESK</span>
       <h2>Sign in to Reporter Portal</h2>
-      <p class="muted">Enter your name and Reporter passcode (<code>reporter24</code>) to submit articles.</p>
+      <p class="muted">Enter your registered Reporter phone number and password to submit articles.</p>
       <label class="field">
-        <span>Username / Name</span>
-        <input id="rep-gate-username" type="text" placeholder="reporter name" required />
+        <span>Registered Phone Number</span>
+        <input id="rep-gate-username" type="tel" placeholder="10-digit phone number" required autocomplete="tel" />
       </label>
       <label class="field">
-        <span>Passcode</span>
+        <span>Password</span>
         <div class="password-wrap">
           <input id="rep-gate-password" type="password" placeholder="••••••" required />
           <button type="button" id="toggle-rep-gate-password" class="eye-btn" aria-label="Show password" aria-pressed="false">

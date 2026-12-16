@@ -56,7 +56,7 @@
 - [x] Added **Reporters** sidebar tab in `admin.html` (`tnu24_reporters`, `tnu24_submissions`) showing total reporters, assigned tasks with status cycling, and news sent for publish with one-click **Approve & Publish** to `viewer.html`
 - [x] Built **Reporter Submission Portal** (`reporter.html`, `reporter.js`) where reporters view assigned tasks, upload articles & multiple pictures, and send drafts to `admin.html` for verification (Approve & Publish or Reject)
 - [x] Installed & initialized `backend/` (`express`, `cors`, `dotenv`, `multer@2.x`, `bcryptjs`, `jsonwebtoken`, `nodemon`, `node:sqlite` DB in `backend/data/tripura_news.db`) and verified `/api/health` on `http://localhost:5000`
-- [x] Implemented real backend JWT + bcrypt authentication (`backend/src/auth.js`, `users` table in `backend/src/db.js`) with `/api/auth/login`, `/api/auth/me`, `/api/auth/logout`, and wired `viewer.html`, `admin.html`, and `reporter.html` login gates to it
+- [x] Built complete backend REST API (`backend/src/routes/stories.js`, `uploads.js`, `reporters.js`) with SQLite transactions, multi-picture `multer` uploads (`/uploads`), story CRUD + read tracking, reporter tasks, and submission approve/reject; unified frontend & backend on `http://localhost:5000` (`/` redirects to `/viewer.html`)
 - [x] Connected **Weather Update** pop-up in `viewer.html` (`app.js`, `styles.css`) to free **Open-Meteo** forecast & geocoding APIs + browser geolocation (with Agartala fallback, city search, and 5-day forecast)
 - [ ] Live browser verification (Chrome DevTools remote debugging was not active; pending user check or Chrome remote debugging)
 

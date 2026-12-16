@@ -266,6 +266,16 @@
                   <input id="rep-name" type="text" placeholder="e.g. Tanmoy Deb" required />
                 </label>
                 <label class="field">
+                  <span>Registered Phone Number *</span>
+                  <input id="rep-phone" type="tel" placeholder="10-digit phone number" required />
+                </label>
+                <label class="field">
+                  <span>Login Password *</span>
+                  <input id="rep-password" type="password" placeholder="Set reporter password" required />
+                </label>
+              </div>
+              <div class="form-row-2">
+                <label class="field">
                   <span>District / Beat *</span>
                   <select id="rep-district" required>
                     <option value="West Tripura">West Tripura</option>
@@ -285,7 +295,7 @@
               </div>
               <div class="form-actions">
                 <span id="rep-status" class="form-status" role="status" aria-live="polite"></span>
-                <button type="submit" class="btn-primary">Assign / Add Reporter</button>
+                <button type="submit" class="btn-primary">Register &amp; Assign Task</button>
               </div>
             </form>
           </div>
@@ -343,13 +353,13 @@
     <form id="admin-gate-form" class="card auth-card">
       <span class="brand-badge">ADMIN DESK</span>
       <h2>Sign in to Tripura News Update 24</h2>
-      <p class="muted">Enter your name and desk passcode (<code>tripura24</code>) to manage stories.</p>
+      <p class="muted">Enter your registered Admin phone number and password to manage stories.</p>
       <label class="field">
-        <span>Username / Name</span>
-        <input id="gate-username" type="text" placeholder="admin" required />
+        <span>Registered Phone Number</span>
+        <input id="gate-username" type="tel" placeholder="10-digit phone number" required autocomplete="tel" />
       </label>
       <label class="field">
-        <span>Passcode</span>
+        <span>Password</span>
         <div class="password-wrap">
           <input id="gate-password" type="password" placeholder="••••••" required />
           <button type="button" id="toggle-gate-password" class="eye-btn" aria-label="Show password" aria-pressed="false">
